@@ -317,6 +317,26 @@ h1{font-weight:700;font-size:46px;letter-spacing:-.07em;line-height:.95;margin:0
 }
 .task.lifted .task-optics::before{opacity:1}
 
+/* Palomita flotante sobre el teclado en pantalla (js/keyboard.js la coloca). */
+.keyboard-done{
+  position:fixed;
+  top:0;
+  right:16px;
+  z-index:10;
+  width:44px;
+  height:44px;
+  padding:0;
+  border-radius:50%;
+  display:grid;
+  place-items:center;
+  background:var(--fg);
+  color:var(--bg);
+  box-shadow:0 6px 18px rgba(26,28,30,.22);
+}
+.keyboard-done[hidden]{display:none}
+.keyboard-done:active{opacity:.8}
+.keyboard-done svg{width:22px;height:22px;display:block}
+
 /* 8. Pie ------------------------------------------------------------------ */
 .footer{
   margin-top:44px;

@@ -3,9 +3,11 @@
 // Hay dos formas de moverlo:
 //  · Suavizado hacia un objetivo: rueda del mouse y zoom automático.
 //  · Recorrido directo: el dedo lo mueve sin retraso y, al soltar, sigue por
-//    inercia. El recorrido es un solo gesto continuo: primero zoom y, al
-//    llegar al máximo, scroll de la página (y al revés de regreso). Lo que
-//    sobra al chocar con un límite se muestra como efecto liga.
+//    inercia. Lo que sobra al chocar con un límite se muestra como efecto liga.
+//
+// Zoom y scroll van en dos tiempos: cada gesto se dedica a una sola cosa.
+// Por fuerte que sea, un gesto de zoom termina en el zoom máximo; hace falta
+// otro gesto para desplazar la página (y al revés de regreso).
 
 import { MAX_ZOOM, ZOOM, RUBBER } from './config.js';
 import { state, save } from './store.js';
@@ -25,6 +27,7 @@ let settleTimer = 0;
 let easeTarget = null;     // zoom objetivo del suavizado, o null
 let velocity = 0;          // px/ms de inercia; positivo = hacia abajo en la lista
 let held = false;          // hay un dedo sosteniendo el recorrido
+let lane = null;           // a qué se dedica el gesto en curso: 'zoom' | 'scroll'
 let overshoot = 0;         // px que el recorrido se pasó de un límite
 let overshootVelocity = 0; // px/ms del resorte que lo devuelve
 let pinchBase = 0;
@@ -62,6 +65,7 @@ export function holdTravel() {
   const wasMoving = velocity !== 0 || easeTarget !== null;
   stopMotion();
   held = true;
+  lane = null;
   return wasMoving;
 }
 
@@ -89,29 +93,34 @@ export function pinchTo(ratio) {
 }
 
 /**
- * Reparte `px` de recorrido: hacia abajo primero zoom y después scroll; hacia
- * arriba primero scroll y después zoom. Devuelve los px que no cupieron.
+ * Avanza `px` de recorrido en el carril del gesto. Devuelve los px que no
+ * cupieron porque el carril llegó a su límite.
  */
 function advance(px) {
   px = recoverOvershoot(px);
-  if (px > 0) {
-    px -= zoomBy(Math.min(px, (MAX_ZOOM - state.zoom) / ZOOM.perPixel));
-    px -= scrollBy(Math.min(px, scrollRoomBelow()));
-  } else if (px < 0) {
-    px -= scrollBy(Math.max(px, -page.scrollTop));
-    px -= zoomBy(Math.max(px, -state.zoom / ZOOM.perPixel));
-  }
-  return px;
+  if (!px) return 0;
+  lane ??= pickLane(px);
+  const room = lane === 'zoom'
+    ? (px > 0 ? (MAX_ZOOM - state.zoom) / ZOOM.perPixel : -state.zoom / ZOOM.perPixel)
+    : (px > 0 ? scrollRoomBelow() : -page.scrollTop);
+  const used = px > 0 ? Math.min(px, room) : Math.max(px, room);
+  if (lane === 'zoom') zoomBy(used); else scrollBy(used);
+  return px - used;
+}
+
+/** El gesto desplaza la página solo si ya no queda zoom que recorrer. */
+function pickLane(px) {
+  if (page.scrollTop > 0) return 'scroll';
+  const zoomedIn = state.zoom >= MAX_ZOOM;
+  return px > 0 && zoomedIn && scrollRoomBelow() > 0 ? 'scroll' : 'zoom';
 }
 
 function zoomBy(px) {
   if (px) setZoom(state.zoom + px * ZOOM.perPixel);
-  return px;
 }
 
 function scrollBy(px) {
   if (px) page.scrollTop += px;
-  return px;
 }
 
 /** Regresar de un límite primero deshace lo que se había pasado. */
@@ -181,13 +190,22 @@ function stepRubber(dt) {
 
 // --- Rueda del mouse ---------------------------------------------------------
 
-/** Rueda abajo acerca; al llegar al máximo, la página hace scroll normal. */
+let wheelScrollsPage = false;
+let lastWheelTime = -Infinity;
+
+/**
+ * Rueda abajo acerca el zoom. Igual que con el dedo, un gesto de rueda hace
+ * zoom o desplaza la página, no las dos cosas: lo decide su primer evento.
+ */
 export function initWheelZoom() {
   app.addEventListener('wheel', event => {
     if (!state.focus || event.ctrlKey || !event.deltaY || event.target.closest('input')) return;
-    const goingDown = event.deltaY > 0;
-    const pageScrolls = goingDown ? zoomTarget() >= MAX_ZOOM : page.scrollTop > 0;
-    if (pageScrolls) return;
+    const newGesture = event.timeStamp - lastWheelTime > ZOOM.wheelGestureGapMs;
+    lastWheelTime = event.timeStamp;
+    if (newGesture) {
+      wheelScrollsPage = event.deltaY > 0 ? zoomTarget() >= MAX_ZOOM : page.scrollTop > 0;
+    }
+    if (wheelScrollsPage) return;
     event.preventDefault();
     const unit = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? innerHeight : 1;
     const px = Math.max(-ZOOM.wheelMaxStep, Math.min(ZOOM.wheelMaxStep, event.deltaY * unit));

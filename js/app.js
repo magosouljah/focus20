@@ -8,6 +8,7 @@ import { startEdit, isEditing } from './edit.js';
 import { easeZoomTo, zoomTarget, stopMotion, initWheelZoom } from './zoom.js';
 import { initHandleDrag } from './reorder.js';
 import { initGestures } from './gestures.js';
+import { initKeyboard } from './keyboard.js';
 
 const $ = id => document.getElementById(id);
 const form = $('add');
@@ -24,8 +25,7 @@ let lastCompleted = null;
 function addTask(text) {
   if (!text || state.tasks.length >= LIMIT) return;
   state.tasks.push({ id: newId(), text });
-  commit();
-  revealTask(state.tasks.length - 1);
+  commit(); // la tarea nueva queda al final, tan pequeña como le toque
 }
 
 function completeTask(id) {
@@ -130,10 +130,14 @@ function renderChrome() {
 
 // --- Eventos -----------------------------------------------------------------
 
-form.addEventListener('submit', event => {
-  event.preventDefault();
+function addFromInput() {
   addTask(input.value.trim());
   input.value = '';
+}
+
+form.addEventListener('submit', event => {
+  event.preventDefault();
+  addFromInput();
   input.focus(); // el teclado sigue abierto para anotar varias seguidas
 });
 undoButton.addEventListener('click', undoComplete);
@@ -170,6 +174,8 @@ if (!persistent) showNotice('El almacenamiento local no está disponible.');
 initWheelZoom();
 initHandleDrag();
 initGestures();
+// La palomita sobre el teclado: agrega lo escrito (o guarda la edición) y lo cierra.
+initKeyboard(field => { if (field === input) addFromInput(); });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
   addEventListener('load', () => navigator.serviceWorker.register('./sw.js').catch(console.warn));

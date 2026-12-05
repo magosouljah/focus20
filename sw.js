@@ -7,7 +7,7 @@
 //
 // Al cambiar la lista de archivos, sube el número de CACHE.
 
-const CACHE = 'focus-pwa-v2';
+const CACHE = 'focus-pwa-v3';
 const NETWORK_TIMEOUT_MS = 3000;
 const ASSETS = [
   './',
@@ -22,6 +22,7 @@ const ASSETS = [
   './js/zoom.js',
   './js/reorder.js',
   './js/gestures.js',
+  './js/keyboard.js',
   './manifest.webmanifest',
   './icons/icon-180.png',
   './icons/icon-192.png',
