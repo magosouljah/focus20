@@ -26,10 +26,8 @@
 html,body{height:100%}
 html{
   -webkit-text-size-adjust:100%;
-  /* Sin rebote: la página no se mueve más allá de su contenido. */
-  overscroll-behavior:none;
   /* Sin zoom de página por doble toque ni por pellizco; el scroll vertical es
-     el nativo del sistema. */
+     el nativo del sistema, con su rebote. */
   touch-action:pan-y;
 }
 body{
