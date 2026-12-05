@@ -80,6 +80,16 @@ export function renderText(row, task) {
  * desde cero y las que salen se cierran.
  */
 export function sync({ animate = true } = {}) {
+  // Primero se despiden las filas que ya no existen: así conservan su lugar
+  // mientras se cierran y las demás no se reordenan a su alrededor.
+  const alive = new Set(state.tasks.map(task => task.id));
+  for (const [id, row] of rows) {
+    if (!alive.has(id)) {
+      rows.delete(id);
+      dismiss(row, animate);
+    }
+  }
+
   const added = [];
   let moved = false;
   let cursor = listEl.firstElementChild;
@@ -97,14 +107,6 @@ export function sync({ animate = true } = {}) {
     } else {
       listEl.insertBefore(row, cursor);
       moved = true;
-    }
-  }
-
-  const alive = new Set(state.tasks.map(task => task.id));
-  for (const [id, row] of rows) {
-    if (!alive.has(id)) {
-      rows.delete(id);
-      dismiss(row, animate);
     }
   }
 

@@ -7,7 +7,7 @@
 //
 // Al cambiar la lista de archivos, sube el número de CACHE.
 
-const CACHE = 'focus-pwa-v9';
+const CACHE = 'focus-pwa-v10';
 const NETWORK_TIMEOUT_MS = 3000;
 const ASSETS = [
   './',
