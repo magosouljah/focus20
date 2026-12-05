@@ -11,11 +11,11 @@ Publicada en https://magosouljah.github.io/focus20/
 | Completar | Toque en el círculo | Click en el círculo |
 | Editar | Toque en el texto (doble toque selecciona todo) | Click (doble click selecciona todo) |
 | Ver más tareas | Deslizar hacia arriba o pellizcar; con el zoom al máximo, un gesto nuevo desplaza la página | Rueda hacia abajo |
-| Cerrar el teclado | Palomita sobre el teclado o toque fuera del campo | — |
+| Cerrar el teclado | Palomita de la barra superior o toque fuera del campo | — |
 | Reordenar | Pulsación larga y arrastrar | Flechas o agarradera al pasar el mouse; `Alt` + `↑` / `↓` |
 | Negritas | `**texto**` | `**texto**` |
 
-Tocar una tarea demasiado pequeña acerca el zoom en lugar de accionarla. El botón de las tres líneas apaga el modo de enfoque: todas las tareas al mismo tamaño y scroll normal.
+Tocar una tarea demasiado pequeña acerca el zoom en lugar de accionarla. El botón de las tres líneas apaga el modo de enfoque: todas las tareas al mismo tamaño; deslizar desplaza la página.
 
 ## Estructura
 
@@ -34,7 +34,7 @@ js/
   zoom.js      Zoom: suavizado, inercia, relevo a scroll, efecto liga, rueda
   reorder.js   Reordenar arrastrando
   gestures.js  Árbitro de gestos táctiles: toque, deslizar, pellizco, pulsación larga
-  keyboard.js  Teclado en pantalla: palomita flotante y cerrar al tocar fuera
+  keyboard.js  Teclado en pantalla: palomita de la barra y cerrar al tocar fuera
 ```
 
 Para ajustar cómo se siente (fricción de la inercia, duración de la pulsación larga, tamaño mínimo accionable, crecer al editar) basta con `js/config.js`.

@@ -125,7 +125,6 @@ function renderChrome() {
   focusButton.setAttribute('aria-pressed', String(state.focus));
   focusButton.setAttribute('aria-label', label);
   focusButton.title = label;
-  document.body.classList.toggle('focus-mode', state.focus);
 }
 
 // --- Eventos -----------------------------------------------------------------
@@ -174,7 +173,7 @@ if (!persistent) showNotice('El almacenamiento local no está disponible.');
 initWheelZoom();
 initHandleDrag();
 initGestures();
-// La palomita sobre el teclado: agrega lo escrito (o guarda la edición) y lo cierra.
+// La palomita de la barra: agrega lo escrito (o guarda la edición) y lo cierra.
 initKeyboard(field => { if (field === input) addFromInput(); });
 
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {

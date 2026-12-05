@@ -7,7 +7,8 @@
 //
 // Zoom y scroll van en dos tiempos: cada gesto se dedica a una sola cosa.
 // Por fuerte que sea, un gesto de zoom termina en el zoom máximo; hace falta
-// otro gesto para desplazar la página (y al revés de regreso).
+// otro gesto para desplazar la página (y al revés de regreso). Fuera del modo
+// enfoque no hay zoom: el mismo motor desplaza la página.
 
 import { MAX_ZOOM, ZOOM, RUBBER } from './config.js';
 import { state, save } from './store.js';
@@ -28,6 +29,7 @@ let easeTarget = null;     // zoom objetivo del suavizado, o null
 let velocity = 0;          // px/ms de inercia; positivo = hacia abajo en la lista
 let held = false;          // hay un dedo sosteniendo el recorrido
 let lane = null;           // a qué se dedica el gesto en curso: 'zoom' | 'scroll'
+let pendingTravel = 0;     // px del dedo aún sin aplicar (se aplican una vez por cuadro)
 let overshoot = 0;         // px que el recorrido se pasó de un límite
 let overshootVelocity = 0; // px/ms del resorte que lo devuelve
 let pinchBase = 0;
@@ -71,12 +73,20 @@ export function holdTravel() {
 
 /** El dedo avanzó `px` (positivo = hacia abajo en la lista). */
 export function travelBy(px) {
-  overshoot += advance(px);
+  pendingTravel += px;
+  run();
+}
+
+function applyPendingTravel() {
+  if (!pendingTravel) return;
+  overshoot += advance(pendingTravel);
+  pendingTravel = 0;
   showOvershoot();
 }
 
 /** El dedo suelta con `releaseVelocity` px/ms: la inercia continúa el gesto. */
 export function releaseTravel(releaseVelocity = 0) {
+  applyPendingTravel();
   held = false;
   velocity = overshoot ? 0 : releaseVelocity;
   run();
@@ -110,7 +120,7 @@ function advance(px) {
 
 /** El gesto desplaza la página solo si ya no queda zoom que recorrer. */
 function pickLane(px) {
-  if (page.scrollTop > 0) return 'scroll';
+  if (!state.focus || page.scrollTop > 0) return 'scroll';
   const zoomedIn = state.zoom >= MAX_ZOOM;
   return px > 0 && zoomedIn && scrollRoomBelow() > 0 ? 'scroll' : 'zoom';
 }
@@ -147,6 +157,7 @@ function run() {
 function step(now) {
   const dt = Math.min(48, now - lastTime);
   lastTime = now;
+  applyPendingTravel();
   const moving = [stepEase(dt), stepInertia(dt), stepRubber(dt)].some(Boolean);
   frame = moving ? requestAnimationFrame(step) : 0;
 }
@@ -166,7 +177,7 @@ function stepEase(dt) {
 function stepInertia(dt) {
   if (!velocity) return false;
   const blocked = advance(velocity * dt);
-  velocity *= Math.pow(ZOOM.friction, dt);
+  velocity *= Math.pow(lane === 'scroll' ? ZOOM.scrollFriction : ZOOM.friction, dt);
   if (blocked) {
     // Chocó con un límite: el impulso restante se convierte en rebote.
     overshootVelocity = Math.max(-RUBBER.maxImpact, Math.min(RUBBER.maxImpact, velocity));

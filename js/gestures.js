@@ -1,8 +1,8 @@
 // Gestos táctiles. Un solo árbitro decide qué es cada contacto:
 //
 //   toque           → no interviene: el navegador entrega su click normal
-//   deslizar        → recorrido de zoom/scroll (solo en modo enfoque)
-//   dos dedos       → pellizco de zoom
+//   deslizar        → recorrido: zoom en modo enfoque, scroll de la página si no
+//   dos dedos       → pellizco de zoom (modo enfoque)
 //   pulsación larga → levantar una tarea para reordenarla
 //
 // El mouse no pasa por aquí: usa rueda (js/zoom.js) y agarradera (js/reorder.js).
@@ -10,10 +10,10 @@
 import { TOUCH } from './config.js';
 import { state } from './store.js';
 import { holdTravel, travelBy, releaseTravel, startPinch, pinchTo } from './zoom.js';
-import { isReordering, beginReorder, moveReorder, endReorder } from './reorder.js';
+import { beginReorder, moveReorder, endReorder } from './reorder.js';
 
 const VELOCITY_WINDOW_MS = 100; // tramo final del gesto con el que se mide la velocidad
-const STALE_MS = 80;            // si el dedo se detuvo este tiempo, suelta sin impulso
+const STALE_MS = 120;           // si el dedo se detuvo este tiempo, suelta sin impulso
 
 const touches = new Map(); // pointerId → { x, y }
 let gesture = null;        // { kind: 'pending' | 'travel' | 'pinch' | 'reorder' | 'ignored', … }
@@ -31,10 +31,6 @@ export function initGestures() {
       event.stopPropagation();
     }
   }, { capture: true });
-  // Mientras se arrastra una tarea la página no debe desplazarse por su cuenta.
-  addEventListener('touchmove', event => {
-    if (isReordering() && event.cancelable) event.preventDefault();
-  }, { passive: false });
   // Android abre un menú contextual con la pulsación larga.
   addEventListener('contextmenu', event => {
     if (!event.target.closest('input')) event.preventDefault();
@@ -52,7 +48,7 @@ function onDown(event) {
   if (event.target.closest('input')) { gesture = { kind: 'ignored' }; return; }
 
   // Tocar una lista en movimiento la detiene; ese toque no acciona nada.
-  const caught = state.focus && holdTravel();
+  const caught = holdTravel();
   const row = liftableRow(event.target);
   gesture = {
     kind: 'pending',
@@ -83,7 +79,7 @@ function onUp(event) {
 
   switch (gesture.kind) {
     case 'pending':
-      if (state.focus) releaseTravel();
+      releaseTravel();
       if (gesture.caught) suppressClicks();
       break;
     case 'travel':
@@ -112,9 +108,8 @@ function decide(event) {
   if (Math.hypot(dx, dy) < TOUCH.slop) return;
   clearTimeout(gesture.longPress);
 
-  // Fuera del modo enfoque el scroll es el nativo del navegador.
-  if (!state.focus || Math.abs(dx) > Math.abs(dy)) {
-    if (state.focus) releaseTravel();
+  if (Math.abs(dx) > Math.abs(dy)) {
+    releaseTravel();
     gesture = { kind: 'ignored' };
     return;
   }
@@ -128,7 +123,7 @@ function liftableRow(target) {
 
 function lift(row) {
   if (gesture?.kind !== 'pending' || !row.isConnected) return;
-  if (state.focus) releaseTravel();
+  releaseTravel();
   const [touch] = touches.values();
   gesture = { kind: 'reorder' };
   beginReorder(row, touch.y);
@@ -142,7 +137,8 @@ function travel(event) {
   gesture.lastY = event.clientY;
   const { samples } = gesture;
   samples.push({ time: event.timeStamp, y: event.clientY });
-  while (samples[0].time < event.timeStamp - VELOCITY_WINDOW_MS) samples.shift();
+  // Siempre quedan al menos dos muestras: con una sola no hay velocidad que medir.
+  while (samples.length > 2 && samples[0].time < event.timeStamp - VELOCITY_WINDOW_MS) samples.shift();
 }
 
 /** Velocidad del dedo al soltar, en px/ms. */
@@ -158,7 +154,7 @@ function releaseVelocity(now) {
 
 function beginPinch() {
   clearTimeout(gesture?.longPress);
-  if (!state.focus) { gesture = { kind: 'ignored' }; return; }
+  if (!state.focus) { releaseTravel(); gesture = { kind: 'ignored' }; return; }
   startPinch();
   gesture = { kind: 'pinch', spread: fingerSpread() };
 }
