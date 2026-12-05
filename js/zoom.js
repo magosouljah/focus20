@@ -26,7 +26,7 @@ let settleTimer = 0;
 
 let easeTarget = null;     // zoom objetivo del suavizado, o null
 let velocity = 0;          // px/ms de inercia; positivo = hacia abajo en la lista
-let held = false;          // hay un dedo sosteniendo el recorrido
+let stretching = false;    // el dedo está sosteniendo la lista pasada de un límite
 let overshoot = 0;         // px que el recorrido se pasó de un límite
 let overshootVelocity = 0; // px/ms del resorte que lo devuelve
 let pinchBase = 0;
@@ -94,20 +94,29 @@ new ResizeObserver(updateTouchMode).observe(app);
 export function holdTravel() {
   const wasMoving = velocity !== 0 || easeTarget !== null;
   stopMotion();
-  held = true;
+  // Si quedaba un estirón de un gesto anterior, el resorte lo sigue
+  // devolviendo por su cuenta: este gesto no tiene que deshacerlo.
+  stretching = false;
   return wasMoving;
 }
 
 /** El dedo avanzó `px` (positivo = hacia abajo en la lista). */
 export function travelBy(px) {
-  overshoot += advance(px);
+  if (stretching) px = easeStretch(px);
+  const excess = advance(px);
+  if (excess) {
+    // El dedo empuja más allá de un límite: desde ahora sostiene el estirón.
+    stretching = true;
+    overshootVelocity = 0;
+    overshoot += excess;
+  }
   showOvershoot();
 }
 
 /** El dedo suelta con `releaseVelocity` px/ms: la inercia continúa el gesto. */
 export function releaseTravel(releaseVelocity = 0) {
-  held = false;
-  velocity = overshoot ? 0 : releaseVelocity;
+  velocity = stretching ? 0 : releaseVelocity; // soltar un estirón no da impulso
+  stretching = false;
   run();
 }
 
@@ -123,19 +132,22 @@ export function pinchTo(ratio) {
 
 /** Avanza `px` de recorrido de zoom. Devuelve los px que no cupieron. */
 function advance(px) {
-  px = recoverOvershoot(px);
   const room = px > 0 ? (MAX_ZOOM - state.zoom) / ZOOM.perPixel : -state.zoom / ZOOM.perPixel;
   const used = px > 0 ? Math.min(px, room) : Math.max(px, room);
   if (used) setZoom(state.zoom + used * ZOOM.perPixel);
   return px - used;
 }
 
-/** Regresar de un límite primero deshace lo que se había pasado. */
-function recoverOvershoot(px) {
-  if (!overshoot || Math.sign(px) === Math.sign(overshoot)) return px;
-  const recovered = Math.sign(px) * Math.min(Math.abs(px), Math.abs(overshoot));
-  overshoot += recovered;
-  return px - recovered;
+/**
+ * Mientras el dedo sostiene un estirón, moverlo de regreso primero lo afloja.
+ * Devuelve los px que sobran una vez aflojado del todo.
+ */
+function easeStretch(px) {
+  if (Math.sign(px) === Math.sign(overshoot)) return px;
+  const eased = Math.sign(px) * Math.min(Math.abs(px), Math.abs(overshoot));
+  overshoot += eased;
+  if (!overshoot) stretching = false;
+  return px - eased;
 }
 
 function showOvershoot() {
@@ -185,7 +197,7 @@ function stepInertia(dt) {
 }
 
 function stepRubber(dt) {
-  if (held || (!overshoot && !overshootVelocity)) return false;
+  if (stretching || (!overshoot && !overshootVelocity)) return false;
   const w = RUBBER.frequency;
   overshootVelocity += (-w * w * overshoot - 2 * w * overshootVelocity) * dt;
   overshoot += overshootVelocity * dt;
