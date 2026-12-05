@@ -1,0 +1,359 @@
+/* ==========================================================================
+   Focus 20 — estilos
+   1. Tokens        4. Nueva tarea     7. Reordenar
+   2. Base          5. Lista y filas   8. Pie
+   3. Cabecera      6. Edición         9. Adaptaciones
+   ========================================================================== */
+
+/* 1. Tokens --------------------------------------------------------------- */
+:root{
+  color-scheme:light;
+  --bg:#f8f7f4;
+  --fg:#1e1f21;
+  --muted:#7e7b75;
+  --line:#c8d9e8;
+  --rule-width:2px;
+  --hover:#ece9e2;
+  --task-size:24px;
+  --task-leading:1.26;
+  --task-tracking:-.028em;
+  --ease-out:cubic-bezier(.2,.8,.2,1);
+  --shadow-lift:0 10px 28px rgba(26,28,30,.14);
+}
+
+/* 2. Base ----------------------------------------------------------------- */
+*{box-sizing:border-box}
+html,body{height:100%}
+html{
+  -webkit-text-size-adjust:100%;
+  overscroll-behavior:none;
+  /* Sin zoom de página por doble toque ni por pellizco. */
+  touch-action:pan-y;
+}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+  /* Nada se selecciona ni abre menús del sistema fuera de los campos de texto. */
+  -webkit-user-select:none;
+  user-select:none;
+  -webkit-touch-callout:none;
+  -webkit-tap-highlight-color:transparent;
+}
+/* En modo enfoque la app maneja el gesto vertical (zoom y luego scroll). */
+body.focus-mode{touch-action:none}
+body.reordering{cursor:grabbing}
+
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;border:0;background:none}
+button:disabled{cursor:default;opacity:.34}
+button:focus-visible,input:focus-visible{outline:2px solid var(--line);outline-offset:4px}
+input{
+  -webkit-user-select:text;
+  user-select:text;
+  caret-color:var(--fg);
+  border-radius:0;
+}
+input::selection{background:#dce7ef;color:var(--fg)}
+
+main{
+  position:relative;
+  width:min(calc(100% - 80px),700px);
+  margin:0 auto;
+  min-height:100vh;
+  min-height:100dvh;
+  padding:clamp(38px,10vh,110px) 0 80px;
+}
+/* Margen rojo de cuaderno. */
+main::before{
+  content:"";
+  position:absolute;
+  top:0;
+  bottom:0;
+  left:-24px;
+  width:var(--rule-width);
+  background:linear-gradient(to bottom,rgba(224,106,106,.12) 0%,rgba(224,106,106,.66) 48%,rgba(224,106,106,.12) 100%);
+  pointer-events:none;
+}
+
+/* 3. Cabecera ------------------------------------------------------------- */
+header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding-bottom:24px;
+  margin-bottom:16px;
+  border-bottom:var(--rule-width) solid var(--line);
+}
+.eyebrow{font-size:12px;color:var(--muted);letter-spacing:.03em;margin:0 0 8px;text-transform:lowercase}
+h1{font-weight:700;font-size:46px;letter-spacing:-.07em;line-height:.95;margin:0}
+.toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.iconbtn{
+  display:grid;
+  place-items:center;
+  flex:0 0 40px;
+  width:40px;
+  height:40px;
+  padding:0;
+  border-radius:50%;
+  background:#eeece7;
+  transition:background .2s ease,transform .34s cubic-bezier(.2,1.4,.4,1);
+}
+.iconbtn svg{width:20px;height:20px;display:block}
+.iconbtn[aria-pressed=true],#undo{background:#fff}
+.iconbtn:active{transform:scale(.88);background:#dad6cf;transition:background .12s ease,transform .12s ease}
+.iconbtn[hidden]{display:none}
+
+/* 4. Nueva tarea ---------------------------------------------------------- */
+/* Misma tipografía y misma columna de 24 px que la primera tarea. */
+.add{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  border-bottom:var(--rule-width) solid var(--line);
+  padding:0 0 16px;
+  margin-bottom:32px;
+  color:var(--muted);
+}
+.addbtn{
+  flex:none;
+  width:24px;
+  height:24px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  color:var(--muted);
+  font-size:24px;
+  line-height:1;
+  border-radius:50%;
+  transition:transform .16s var(--ease-out),background .16s ease,color .16s ease;
+}
+.addbtn:active{transform:scale(.9)}
+.add input{
+  flex:1;
+  min-width:0;
+  background:none;
+  border:0;
+  padding:0;
+  outline:none!important;
+  color:var(--fg);
+  font-size:var(--task-size);
+  line-height:var(--task-leading);
+  letter-spacing:var(--task-tracking);
+}
+.add input::placeholder{color:var(--muted);opacity:1}
+#notice{margin:8px 0 0;font-size:12px;color:var(--muted)}
+#notice:empty{display:none}
+.empty{color:var(--muted);font-size:15px;padding:8px 0;line-height:1.6}
+
+/* 5. Lista y filas -------------------------------------------------------- */
+#tasks{list-style:none;margin:0;padding:0}
+
+/* Cada fila es una capa de tamaño fijo que se escala entera (texto y círculo).
+   --scale: tamaño visual · --slot: alto que ocupa en la lista (igual a --scale
+   salvo mientras se arrastra) · --o: opacidad. Los escribe js/list.js. */
+@property --scale{syntax:'<number>';inherits:true;initial-value:1}
+@property --distance-softness{syntax:'<length>';inherits:true;initial-value:0px}
+@property --ring-weight{syntax:'<number>';inherits:true;initial-value:1.9}
+.task{
+  --scale:1;
+  --o:1;
+  --distance-softness:0px;
+  --ring-weight:1.9;
+  --base-height:30.24px;
+  --row-height:calc(var(--base-height) + 24px);
+  position:relative;
+  height:calc(var(--row-height) * var(--slot,var(--scale)));
+  opacity:var(--o);
+  min-width:0;
+  transition:
+    --scale .38s var(--ease-out),
+    opacity .38s var(--ease-out),
+    --distance-softness .38s var(--ease-out),
+    --ring-weight .38s var(--ease-out);
+}
+#tasks.zooming .task{transition:none}
+.task[aria-hidden=true],.task.leaving{pointer-events:none}
+
+.task-optics{position:absolute;inset:0}
+/* Suaviza las filas lejanas en píxeles de pantalla para que no parpadeen. */
+.task.tiny .task-optics{filter:blur(var(--distance-softness))}
+.task.editing .task-optics{filter:none}
+
+.task-visual{
+  position:absolute;
+  left:0;
+  top:0;
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-size:var(--task-size);
+  line-height:var(--task-leading);
+  transform-origin:top left;
+  transform:translate3d(0,calc(12px * var(--scale)),0) scale(var(--scale));
+  will-change:transform;
+  backface-visibility:hidden;
+}
+
+.check{
+  position:relative;
+  flex:none;
+  width:24px;
+  height:24px;
+  border-radius:50%;
+  padding:0;
+  display:grid;
+  place-items:center;
+  transition:background .16s ease,transform .16s var(--ease-out);
+}
+/* Área táctil: toda la altura de la fila y hasta el borde izquierdo. */
+.check::before{
+  content:"";
+  position:absolute;
+  left:-28px;
+  right:-6px;
+  top:50%;
+  height:var(--row-height);
+  transform:translateY(-50%);
+}
+.check:active{transform:scale(.92)}
+.check svg{width:100%;height:100%;display:block;overflow:visible}
+.check .ring{stroke-width:var(--ring-weight);shape-rendering:geometricPrecision}
+.check .dot{opacity:0;transition:opacity .12s ease}
+.check:focus-visible .dot,.task.done .check .dot{opacity:1}
+
+.tasktext{
+  position:relative;
+  flex:1;
+  min-width:0;
+  overflow-wrap:anywhere;
+  text-align:left;
+  padding:0;
+  border-radius:4px;
+  cursor:text;
+  font-size:inherit;
+  line-height:inherit;
+  letter-spacing:var(--task-tracking);
+}
+/* Área táctil: cubre también el espacio entre filas. */
+.tasktext::before{content:"";position:absolute;inset:-12px 0}
+.tasktext strong{font-weight:760}
+
+/* Una fila diminuta no se acciona: tocarla acerca el zoom (js/app.js). */
+.task.tiny .check,.task.tiny .tasktext{pointer-events:none}
+
+/* 6. Edición -------------------------------------------------------------- */
+.edit{
+  flex:1;
+  width:100%;
+  min-width:0;
+  background:none;
+  border:0;
+  border-bottom:var(--rule-width) solid var(--line);
+  font-size:inherit;
+  line-height:inherit;
+  padding:0;
+  outline:none!important;
+  letter-spacing:var(--task-tracking);
+}
+.task-visual:has(.edit){width:calc(100% / max(.375,var(--scale)))}
+.task-visual .edit{border-bottom-width:calc(var(--rule-width) / max(.375,var(--scale)))}
+/* Opcional (GROW_WHILE_EDITING en js/config.js): la fila crece al editarla. */
+.grow-on-edit .task.editing{--scale:1!important;--o:1!important}
+
+/* 7. Reordenar ------------------------------------------------------------ */
+/* Flechas y agarradera: solo con mouse. En táctil se usa pulsación larga. */
+.controls{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  position:absolute;
+  right:0;
+  top:50%;
+  transform:translateY(-50%);
+  padding-left:12px;
+  border-radius:12px;
+  background:linear-gradient(to right,rgba(248,247,244,0),rgba(248,247,244,.92) 18%,rgba(248,247,244,.98));
+  opacity:0;
+  visibility:hidden;
+}
+.move{
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  padding:0;
+  display:grid;
+  place-items:center;
+  color:var(--muted);
+  font-size:15px;
+  line-height:1;
+  transition:background .16s ease,color .16s ease,transform .16s var(--ease-out);
+}
+.move:active{transform:scale(.92)}
+.move svg{width:16px;height:16px;display:block}
+.handle{cursor:grab;touch-action:none}
+
+/* Fila levantada: conserva su tamaño, flota sobre una tarjeta y sigue al puntero. */
+.task.lifted,.task.settling{z-index:5}
+.task.lifted{opacity:1}
+.task.lifted .task-optics{filter:none;will-change:transform}
+.task-optics::before{
+  content:"";
+  position:absolute;
+  top:0;
+  left:-12px;
+  right:-12px;
+  height:calc(var(--row-height) * var(--scale));
+  border-radius:12px;
+  background:var(--bg);
+  box-shadow:var(--shadow-lift);
+  opacity:0;
+  transition:opacity .2s ease;
+  pointer-events:none;
+}
+.task.lifted .task-optics::before{opacity:1}
+
+/* 8. Pie ------------------------------------------------------------------ */
+.footer{
+  margin-top:44px;
+  display:flex;
+  align-items:center;
+  min-height:46px;
+  font-size:12px;
+  color:var(--muted);
+}
+
+/* 9. Adaptaciones --------------------------------------------------------- */
+/* Hover solo donde existe de verdad. En pantallas táctiles un :hover que
+   cambia algo hace que iOS exija un segundo toque para el click. */
+@media (hover:hover) and (pointer:fine){
+  .iconbtn:hover,.iconbtn[aria-pressed=true]:hover{background:#e4e1db}
+  .addbtn:hover{background:var(--hover);color:var(--fg)}
+  .check:hover{background:var(--hover)}
+  .check:hover .dot{opacity:1}
+  .move:hover{background:var(--hover);color:var(--fg)}
+  .task.tiny{cursor:zoom-in}
+
+  .task:hover .controls,
+  .task:has(:focus-visible) .controls{opacity:1;visibility:visible}
+  .task:not(.tiny):hover .tasktext,
+  .task:not(.tiny):has(:focus-visible) .tasktext{padding-right:104px}
+  /* Solo una fila muestra controles: la que está bajo el puntero manda. */
+  #tasks:has(.task:hover) .task:not(:hover) .controls{opacity:0;visibility:hidden}
+  #tasks:has(.task:hover) .task:not(:hover) .tasktext{padding-right:0}
+
+  .task.tiny .controls,
+  .task.editing .controls,
+  .reordering .controls{display:none}
+}
+@media (max-width:480px){
+  main{width:calc(100% - 56px);padding-top:max(48px,calc(env(safe-area-inset-top) + 24px));padding-bottom:max(80px,env(safe-area-inset-bottom))}
+  main::before{left:-16px}
+  h1{font-size:40px}
+  header{padding-bottom:20px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
