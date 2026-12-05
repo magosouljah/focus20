@@ -16,9 +16,11 @@ import { isReordering, beginReorder, moveReorder, endReorder } from './reorder.j
 const VELOCITY_WINDOW_MS = 100; // tramo final del gesto con el que se mide la velocidad
 const STALE_MS = 80;            // si el dedo se detuvo este tiempo, suelta sin impulso
 
+const page = document.scrollingElement;
 const touches = new Map(); // pointerId → { x, y }
 let gesture = null;        // { kind: 'pending' | 'travel' | 'pinch' | 'reorder' | 'ignored', … }
 let suppressClicksUntil = 0;
+let touchStartY = 0;       // dónde empezó el toque en curso
 
 export function initGestures() {
   addEventListener('pointerdown', onDown);
@@ -33,10 +35,14 @@ export function initGestures() {
     }
   }, { capture: true });
   // El scroll nativo se frena solo en dos casos: mientras se arrastra una
-  // tarea, y cuando con el zoom al máximo y la página arriba el dedo baja,
-  // porque ese gesto es para alejar el zoom.
+  // tarea, y cuando la página ya está arriba y el dedo tira hacia abajo. Ese
+  // tirón nunca es del navegador (que lo usaría para "tirar para recargar"):
+  // en modo enfoque aleja el zoom y fuera de él no hace nada.
+  addEventListener('touchstart', event => {
+    if (event.touches.length === 1) touchStartY = event.touches[0].clientY;
+  }, { passive: true });
   addEventListener('touchmove', event => {
-    if (event.cancelable && (isReordering() || zoomsOut(event))) event.preventDefault();
+    if (event.cancelable && (isReordering() || pullsDownAtTop(event))) event.preventDefault();
   }, { passive: false });
   // Android abre un menú contextual con la pulsación larga.
   addEventListener('contextmenu', event => {
@@ -121,14 +127,13 @@ function decide(event) {
     gesture = { kind: 'ignored' };
     return;
   }
-  gesture = { kind: 'travel', startY: gesture.startY, lastY: event.clientY, samples: [] };
+  gesture = { kind: 'travel', lastY: event.clientY, samples: [] };
 }
 
-/** El dedo va hacia abajo en un gesto que la app usa para alejar el zoom. */
-function zoomsOut(event) {
-  if (event.touches.length !== 1 || !gesture || gesture.kind === 'ignored') return false;
-  const goingUp = event.touches[0].clientY < gesture.startY;
-  return !goingUp && !pageScrollsNatively(false);
+/** Un solo dedo tira hacia abajo con la página ya en su tope superior. */
+function pullsDownAtTop(event) {
+  if (event.touches.length !== 1 || event.target.closest('input')) return false;
+  return event.touches[0].clientY > touchStartY && page.scrollTop <= 0;
 }
 
 function liftableRow(target) {
