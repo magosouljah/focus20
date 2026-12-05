@@ -27,9 +27,6 @@ html,body{height:100%}
 html{
   -webkit-text-size-adjust:100%;
   overscroll-behavior:none;
-  /* La app maneja todos los gestos táctiles (js/gestures.js): sin scroll ni
-     zoom nativos, el recorrido se siente igual en los dos modos. */
-  touch-action:none;
 }
 body{
   margin:0;
@@ -42,6 +39,10 @@ body{
   user-select:none;
   -webkit-touch-callout:none;
   -webkit-tap-highlight-color:transparent;
+  /* La app maneja todos los gestos táctiles (js/gestures.js): sin scroll ni
+     zoom nativos, el recorrido se siente igual en los dos modos. Va en body:
+     es donde Safari de iOS lo respeta. */
+  touch-action:none;
 }
 body.reordering{cursor:grabbing}
 
@@ -102,9 +103,7 @@ h1{font-weight:700;font-size:46px;letter-spacing:-.07em;line-height:.95;margin:0
   transition:background .2s ease,transform .34s cubic-bezier(.2,1.4,.4,1);
 }
 .iconbtn svg{width:20px;height:20px;display:block}
-/* Acciones momentáneas en blanco; el modo de enfoque activo, bien marcado. */
-#undo,#keyboardDone{background:#fff}
-.iconbtn[aria-pressed=true]{background:#c9c4ba}
+.iconbtn[aria-pressed=true],#undo,#keyboardDone{background:#fff}
 .iconbtn:active{transform:scale(.88);background:#dad6cf;transition:background .12s ease,transform .12s ease}
 .iconbtn[hidden]{display:none}
 
@@ -332,8 +331,7 @@ h1{font-weight:700;font-size:46px;letter-spacing:-.07em;line-height:.95;margin:0
 /* Hover solo donde existe de verdad. En pantallas táctiles un :hover que
    cambia algo hace que iOS exija un segundo toque para el click. */
 @media (hover:hover) and (pointer:fine){
-  .iconbtn:hover{background:#e4e1db}
-  .iconbtn[aria-pressed=true]:hover{background:#bfb9ae}
+  .iconbtn:hover,.iconbtn[aria-pressed=true]:hover{background:#e4e1db}
   .addbtn:hover{background:var(--hover);color:var(--fg)}
   .check:hover{background:var(--hover)}
   .check:hover .dot{opacity:1}

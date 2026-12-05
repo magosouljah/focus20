@@ -29,7 +29,6 @@ let easeTarget = null;     // zoom objetivo del suavizado, o null
 let velocity = 0;          // px/ms de inercia; positivo = hacia abajo en la lista
 let held = false;          // hay un dedo sosteniendo el recorrido
 let lane = null;           // a qué se dedica el gesto en curso: 'zoom' | 'scroll'
-let pendingTravel = 0;     // px del dedo aún sin aplicar (se aplican una vez por cuadro)
 let overshoot = 0;         // px que el recorrido se pasó de un límite
 let overshootVelocity = 0; // px/ms del resorte que lo devuelve
 let pinchBase = 0;
@@ -73,20 +72,12 @@ export function holdTravel() {
 
 /** El dedo avanzó `px` (positivo = hacia abajo en la lista). */
 export function travelBy(px) {
-  pendingTravel += px;
-  run();
-}
-
-function applyPendingTravel() {
-  if (!pendingTravel) return;
-  overshoot += advance(pendingTravel);
-  pendingTravel = 0;
+  overshoot += advance(px);
   showOvershoot();
 }
 
 /** El dedo suelta con `releaseVelocity` px/ms: la inercia continúa el gesto. */
 export function releaseTravel(releaseVelocity = 0) {
-  applyPendingTravel();
   held = false;
   velocity = overshoot ? 0 : releaseVelocity;
   run();
@@ -157,7 +148,6 @@ function run() {
 function step(now) {
   const dt = Math.min(48, now - lastTime);
   lastTime = now;
-  applyPendingTravel();
   const moving = [stepEase(dt), stepInertia(dt), stepRubber(dt)].some(Boolean);
   frame = moving ? requestAnimationFrame(step) : 0;
 }
