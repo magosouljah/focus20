@@ -20,8 +20,7 @@ export const ZOOM = {
   perWheelPixel: 0.00145, // zoom por px de rueda
   wheelMaxStep: 90,       // tope por evento de rueda, en px
   easeMs: 84,             // constante de tiempo del suavizado (rueda y zoom automático)
-  friction: 0.994,        // velocidad que se conserva por ms al soltar (inercia del zoom)
-  scrollFriction: 0.998,  // ídem para el scroll de la página
+  friction: 0.994,        // velocidad que se conserva por ms al soltar (inercia)
   minVelocity: 0.02,      // px/ms; por debajo la inercia se detiene
   pinchGain: 1.25,
   wheelGestureGapMs: 180, // pausa que separa un gesto de rueda del siguiente

@@ -125,6 +125,7 @@ function renderChrome() {
   focusButton.setAttribute('aria-pressed', String(state.focus));
   focusButton.setAttribute('aria-label', label);
   focusButton.title = label;
+  document.body.classList.toggle('focus-mode', state.focus);
 }
 
 // --- Eventos -----------------------------------------------------------------

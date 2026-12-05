@@ -15,7 +15,7 @@ Publicada en https://magosouljah.github.io/focus20/
 | Reordenar | Pulsación larga y arrastrar | Flechas o agarradera al pasar el mouse; `Alt` + `↑` / `↓` |
 | Negritas | `**texto**` | `**texto**` |
 
-Tocar una tarea demasiado pequeña acerca el zoom en lugar de accionarla. El botón de las tres líneas apaga el modo de enfoque: todas las tareas al mismo tamaño; deslizar desplaza la página.
+Tocar una tarea demasiado pequeña acerca el zoom en lugar de accionarla. El botón de las tres líneas apaga el modo de enfoque: todas las tareas al mismo tamaño y scroll normal del sistema.
 
 ## Estructura
 

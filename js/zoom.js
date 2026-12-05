@@ -7,8 +7,7 @@
 //
 // Zoom y scroll van en dos tiempos: cada gesto se dedica a una sola cosa.
 // Por fuerte que sea, un gesto de zoom termina en el zoom máximo; hace falta
-// otro gesto para desplazar la página (y al revés de regreso). Fuera del modo
-// enfoque no hay zoom: el mismo motor desplaza la página.
+// otro gesto para desplazar la página (y al revés de regreso).
 
 import { MAX_ZOOM, ZOOM, RUBBER } from './config.js';
 import { state, save } from './store.js';
@@ -111,7 +110,7 @@ function advance(px) {
 
 /** El gesto desplaza la página solo si ya no queda zoom que recorrer. */
 function pickLane(px) {
-  if (!state.focus || page.scrollTop > 0) return 'scroll';
+  if (page.scrollTop > 0) return 'scroll';
   const zoomedIn = state.zoom >= MAX_ZOOM;
   return px > 0 && zoomedIn && scrollRoomBelow() > 0 ? 'scroll' : 'zoom';
 }
@@ -167,7 +166,7 @@ function stepEase(dt) {
 function stepInertia(dt) {
   if (!velocity) return false;
   const blocked = advance(velocity * dt);
-  velocity *= Math.pow(lane === 'scroll' ? ZOOM.scrollFriction : ZOOM.friction, dt);
+  velocity *= Math.pow(ZOOM.friction, dt);
   if (blocked) {
     // Chocó con un límite: el impulso restante se convierte en rebote.
     overshootVelocity = Math.max(-RUBBER.maxImpact, Math.min(RUBBER.maxImpact, velocity));
