@@ -67,17 +67,26 @@ export function stopMotion() {
  */
 export function pageScrollsNatively(goingDown) {
   if (!state.focus || page.scrollTop > 0) return true;
-  return goingDown && state.zoom >= MAX_ZOOM;
+  return goingDown && zoomIsSpent();
+}
+
+/** Zoom al máximo y además hay contenido fuera de pantalla que alcanzar. */
+function zoomIsSpent() {
+  return state.zoom >= MAX_ZOOM && page.scrollHeight > page.clientHeight + 1;
 }
 
 /**
- * Con el zoom al máximo el navegador recibe el gesto vertical (scroll nativo);
- * antes de eso lo recibe la app (zoom). El navegador lo decide al empezar cada
- * toque, así que el cambio vale a partir del siguiente gesto.
+ * El navegador solo recibe el gesto vertical (scroll nativo) cuando el zoom
+ * está al máximo y la lista no cabe en pantalla; en cualquier otro caso lo
+ * recibe la app, así que si todo cabe la página no se mueve. El navegador lo
+ * decide al empezar cada toque: el cambio vale a partir del siguiente gesto.
  */
 export function updateTouchMode() {
-  document.body.classList.toggle('zoom-gesture', state.focus && state.zoom < MAX_ZOOM);
+  document.body.classList.toggle('zoom-gesture', state.focus && !zoomIsSpent());
 }
+
+// La altura de la lista cambia al agregar, completar o hacer zoom.
+new ResizeObserver(updateTouchMode).observe(app);
 
 // --- Recorrido con el dedo ---------------------------------------------------
 
