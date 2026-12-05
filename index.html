@@ -1,0 +1,567 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Focus</title>
+<meta name="theme-color" content="#f8f7f4">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Focus">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icons/icon-180.png">
+<link rel="icon" href="./icons/icon-192.png">
+<style>
+:root{
+  color-scheme:light;
+  --bg:#f8f7f4;
+  --paper:#fcfbf8;
+  --fg:#1e1f21;
+  --muted:#7e7b75;
+  --line:#c8d9e8;
+  --rule-width:2px;
+  --blue:#7fb5ff;
+  --blue-soft:var(--line);
+  --blue-strong:var(--line);
+  --red:#e06a6a;
+  --hover:#ece9e2;
+  --hover-strong:#e2ddd4;
+  --white:#ffffff;
+  --shadow:0 8px 24px rgba(26,28,30,.06);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0;
+  background:var(--bg);
+  color:var(--fg);
+  font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;
+}
+button,input{font:inherit;color:inherit}
+input::selection{background:#dce7ef;color:var(--fg)}
+input{caret-color:var(--fg)}
+button{cursor:pointer;border:0;background:none}
+button:focus-visible,input:focus-visible{outline:2px solid var(--blue-strong);outline-offset:4px}
+button:disabled{cursor:default;opacity:.34}
+main{
+  position:relative;
+  width:min(calc(100% - 80px),700px);
+  margin:0 auto;
+  min-height:100vh;
+  min-height:100dvh;
+  padding:clamp(38px,10vh,110px) 0 80px;
+}
+main::before{
+  content:"";
+  position:absolute;
+  top:0;
+  bottom:0;
+  left:-24px;
+  width:var(--rule-width);
+  background:linear-gradient(to bottom, rgba(224,106,106,.12) 0%, rgba(224,106,106,.66) 48%, rgba(224,106,106,.12) 100%);
+  pointer-events:none;
+}
+header{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:16px;
+  padding-bottom:24px;
+  margin-bottom:16px;
+  border-bottom:var(--rule-width) solid var(--line);
+}
+.eyebrow{font-size:12px;color:var(--muted);letter-spacing:.03em;margin:0 0 8px;text-transform:lowercase}
+h1{font-weight:700;font-size:46px;letter-spacing:-.07em;line-height:.95;margin:0}
+ .toolbar{display:flex;align-items:center;justify-content:flex-end;gap:8px}
+.iconbtn{
+  display:grid;
+  place-items:center;
+  flex:0 0 40px;
+  width:40px;
+  height:40px;
+  padding:0;
+  border-radius:50%;
+  color:var(--fg);
+  background:#eeece7;
+  border:0;
+  box-shadow:none;
+  transition:background .2s ease,transform .34s cubic-bezier(.2,1.4,.4,1);
+}
+.iconbtn svg{width:20px;height:20px;display:block}
+.iconbtn[aria-pressed=true],#undo{background:#fff}
+.iconbtn:hover,.iconbtn[aria-pressed=true]:hover{background:#e4e1db}
+.iconbtn:active{transform:scale(.88);background:#dad6cf;transition:background .12s ease,transform .12s ease}
+.iconbtn[hidden]{display:none}
+.add{
+  display:flex;
+  align-items:center;
+  gap:12px;
+  border-bottom:var(--rule-width) solid var(--line);
+  padding:0 0 16px;
+  margin-bottom:32px;
+  color:var(--muted);
+  transition:border-color .18s ease;
+}
+.add:focus-within{border-color:var(--line)}
+.addbtn{
+  width:24px;
+  height:24px;
+  padding:0;
+  display:grid;
+  place-items:center;
+  color:var(--muted);
+  font-size:24px;
+  line-height:1;
+  border-radius:50%;
+  transition:transform .16s cubic-bezier(.2,.8,.2,1),background .16s ease,color .16s ease;
+}
+.addbtn:hover{background:var(--hover);color:var(--fg)}
+.addbtn:active{transform:scale(.9)}
+.add input{
+  flex:1;
+  min-width:0;
+  background:none;
+  border:0;
+  padding:5px 0;
+  outline:none!important;
+  font-size:16px;
+}
+.add input::placeholder{color:var(--muted)}
+#notice{margin:8px 0 0;font-size:12px;color:var(--muted);min-height:0}
+#notice:empty{display:none}
+#tasks{list-style:none;margin:0;padding:0}
+/* Scale a single fixed-size visual layer, including the glyphs and the circle.
+   The row footprint uses the same fractional scale as its visual geometry. */
+@property --scale { syntax: '<number>'; inherits: true; initial-value: 1; }
+@property --distance-softness { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --ring-weight { syntax: '<number>'; inherits: true; initial-value: 1.9; }
+.task{
+  --scale:1;
+  --o:1;
+  --distance-softness:0px;
+  --ring-weight:1.9;
+  --base-height:30.24px;
+  position:relative;
+  height:calc((var(--base-height) + 24px) * var(--scale));
+  opacity:var(--o);
+  min-width:0;
+  transition:--scale .38s cubic-bezier(.2,.8,.2,1),opacity .38s cubic-bezier(.2,.8,.2,1),--distance-softness .38s cubic-bezier(.2,.8,.2,1),--ring-weight .38s cubic-bezier(.2,.8,.2,1);
+}
+/* Soften the already-scaled image in screen pixels, not the unscaled glyph.
+   Full-size rows remain completely unfiltered. */
+.task-optics{position:absolute;inset:0;}
+.task.tiny .task-optics{filter:blur(var(--distance-softness));}
+.task.editing .task-optics{filter:none;}
+.task[aria-hidden=true]{pointer-events:none}
+#tasks.zooming .task{transition:none}
+.task-visual{
+  position:absolute;
+  left:0;
+  top:0;
+  width:100%;
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-size:24px;
+  line-height:1.26;
+  transform-origin:top left;
+  transform:translate3d(0,calc(12px * var(--scale)),0) scale(var(--scale));
+  will-change:transform;
+  backface-visibility:hidden;
+}
+.check{
+  flex:none;
+  width:24px;
+  height:24px;
+  border:0;
+  border-radius:50%;
+  padding:0;
+  display:grid;
+  place-items:center;
+  color:inherit;
+  transition:background .16s ease,transform .16s cubic-bezier(.2,.8,.2,1);
+}
+.check:hover{background:var(--hover)}
+.check:active{transform:scale(.92)}
+.check svg{width:100%;height:100%;display:block;overflow:visible}
+.check .ring{stroke-width:var(--ring-weight);shape-rendering:geometricPrecision}
+.check .dot{opacity:0;transition:opacity .12s ease}
+.check:hover .dot,.check:focus-visible .dot{opacity:1}
+.tasktext{
+  font-size:inherit;
+  line-height:inherit;
+  flex:1;
+  min-width:0;
+  overflow-wrap:anywhere;
+  text-align:left;
+  padding:0;
+  border-radius:4px;
+  cursor:text;
+  letter-spacing:-.028em;
+}
+.tasktext strong{font-weight:760}
+.controls{
+  display:flex;
+  align-items:center;
+  gap:4px;
+  opacity:0;
+  position:absolute;
+  right:0;
+  top:50%;
+  transform:translateY(-50%);
+  background:linear-gradient(to right, rgba(248,247,244,0), rgba(248,247,244,.92) 18%, rgba(248,247,244,.98));
+  padding-left:12px;
+  border-radius:12px;
+}
+.task:hover .controls,.task:focus-within .controls{opacity:1}
+.task.tiny .controls{display:none}
+.task:not(.tiny):hover .tasktext,.task:not(.tiny):focus-within .tasktext{padding-right:104px}
+.move{
+  width:28px;
+  height:28px;
+  border-radius:50%;
+  padding:0;
+  display:grid;
+  place-items:center;
+  color:var(--muted);
+  font-size:15px;
+  line-height:1;
+  transition:background .16s ease,color .16s ease,transform .16s cubic-bezier(.2,.8,.2,1);
+}
+.move:hover{background:var(--hover);color:var(--fg)}
+.move:active{transform:scale(.92)}
+.handle{cursor:grab}
+.handle:active{cursor:grabbing}
+.dragging{opacity:.35!important}
+.drop-before:before,.drop-after:after{
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  height:var(--rule-width);
+  border-radius:2px;
+  background:var(--line);
+}
+.drop-before:before{top:0}
+.drop-after:after{bottom:0}
+.edit{
+  flex:1;
+  width:100%;
+  min-width:0;
+  background:none;
+  border:0;
+  border-bottom:var(--rule-width) solid var(--line);
+  font-size:inherit;
+  line-height:inherit;
+  padding:0;
+  outline:none!important;
+  letter-spacing:-.028em;
+}
+.edit:focus{border-bottom-color:var(--line)}
+.task-visual:has(.edit){width:calc(100% / max(.375,var(--scale)))}
+.task-visual .edit{border-bottom-width:calc(var(--rule-width) / max(.375,var(--scale)))}
+.editing .controls{display:none}
+.empty{color:var(--muted);font-size:15px;padding:8px 0;line-height:1.6}
+.footer{
+  margin-top:44px;
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  gap:16px;
+  font-size:12px;
+  color:var(--muted);
+}
+.footer-left{display:flex;align-items:center;gap:10px;min-height:46px}
+@media(max-width:480px){
+  main{width:calc(100% - 56px);padding-top:max(48px,calc(env(safe-area-inset-top) + 24px));padding-bottom:max(80px,env(safe-area-inset-bottom))}
+  main::before{left:-16px}
+  h1{font-size:40px}
+  header{padding-bottom:20px;margin-bottom:16px}
+  .controls{padding-left:4px}
+  .task:not(.tiny):focus-within .tasktext{padding-right:100px}
+}
+@media(hover:none){
+  .task:not(.tiny):focus-within .controls{opacity:1}
+  .move{width:30px;height:30px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app">
+  <header>
+    <div>
+      <p class="eyebrow" id="date"></p>
+      <h1>Hoy</h1>
+    </div>
+    <div class="toolbar">
+      <button id="undo" class="iconbtn" aria-label="Deshacer" title="Deshacer" hidden>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M9 5 4 10l5 5M4 10h9a6 6 0 0 1 0 12" transform="translate(0 -1.5)"></path>
+        </svg>
+      </button>
+      <button id="focus" class="iconbtn" aria-label="Desactivar reducción progresiva" aria-pressed="true" title="Modo de enfoque">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" aria-hidden="true">
+          <path d="M4 6h16"></path>
+          <path d="M4 12h11"></path>
+          <path d="M4 18h7"></path>
+        </svg>
+      </button>
+    </div>
+  </header>
+
+  <form id="add" class="add">
+    <button class="addbtn" type="submit" aria-label="Agregar tarea">+</button>
+    <input id="newTask" type="text" maxlength="500" placeholder="Nueva tarea…" aria-label="Nueva tarea" autocomplete="off" title="Usa **texto** para negritas">
+  </form>
+
+  <div id="notice" role="status"></div>
+  <ul id="tasks" aria-label="Tareas en orden de prioridad"></ul>
+  <div id="empty" class="empty">Una cosa a la vez.</div>
+
+  <footer class="footer">
+    <div class="footer-left"><span id="count" aria-live="polite"></span></div>
+    <div></div>
+  </footer>
+</main>
+
+<script>
+'use strict';
+const $=id=>document.getElementById(id), store='focus-day-20-v2', LIMIT=20, MAX_ZOOM=3;
+let state={tasks:[],focus:true,zoom:0}, last=null, dragging=null, dropTarget=null, editing=null, persistent=true;
+let zoomTarget=0, zoomFrame=0;
+
+try{
+  const raw=localStorage.getItem(store);
+  if(raw){
+    const s=JSON.parse(raw);
+    if(Array.isArray(s.tasks)) state.tasks=s.tasks.filter(t=>t&&typeof t.id==='string'&&typeof t.text==='string').slice(0,LIMIT);
+    state.focus=s.focus!==false;
+    state.zoom=Number.isFinite(s.zoom)?Math.max(0,Math.min(MAX_ZOOM,s.zoom)):0;
+  }
+}catch(e){ persistent=false; }
+zoomTarget=state.zoom;
+
+function save(){
+  try{ localStorage.setItem(store,JSON.stringify(state)); }
+  catch(e){ persistent=false; $('notice').textContent='No se pudo guardar localmente. Las tareas se conservan mientras esta página siga abierta.'; }
+}
+function note(s=''){ $('notice').textContent=s||(!persistent?'El almacenamiento local no está disponible.':''); }
+function svgCheck(){ return '<svg viewBox="0 0 24 24" aria-hidden="true"><circle class="ring" cx="12" cy="12" r="10.6" fill="none" stroke="currentColor" stroke-width="1.9"/><circle class="dot" cx="12" cy="12" r="5.2" fill="currentColor"/></svg>'; }
+function writeText(el,text){
+  const parts=text.split(/(\*\*[^*]+\*\*)/g);
+  for(const p of parts){
+    if(p.startsWith('**')&&p.endsWith('**')&&p.length>4){ const b=document.createElement('strong'); b.textContent=p.slice(2,-2); el.append(b); }
+    else el.append(document.createTextNode(p));
+  }
+}
+function button(cls,txt,label,fn){
+  const b=document.createElement('button');
+  b.type='button'; b.className=cls; b.textContent=txt; b.title=label; b.setAttribute('aria-label',label);
+  if(fn) b.addEventListener('click',fn);
+  return b;
+}
+function smoothstep(a,b,x){const t=Math.max(0,Math.min(1,(x-a)/(b-a)));return t*t*(3-2*t);}
+function metrics(i){
+  if(!state.focus) return {size:24,opacity:1,space:12,softness:0,ring:1.9};
+  const t=(i/(LIMIT-1))/Math.pow(2,state.zoom);
+  const base=Math.max(0,1-t);
+  const w=Math.pow(base,3.7);
+  const size=24*w;
+  // A modest optical low-pass in screen space prevents thin strokes from
+  // flickering as they cross the physical pixel grid. Fade out before details
+  // become undersampled; keep the upper tasks unchanged.
+  const distant=1-smoothstep(2,10,size);
+  const coverage=smoothstep(.65,3.2,size);
+  return {size,opacity:Math.pow(base,3.2)*coverage,space:12*w,softness:.48*distant,ring:1.9+.65*distant};
+}
+function complete(id){
+  const i=state.tasks.findIndex(t=>t.id===id);
+  if(i<0)return;
+  last={task:state.tasks[i],index:i};
+  state.tasks.splice(i,1);
+  editing=null;
+  save(); render(); note();
+}
+function reorder(id,to,restoreFocus=false){
+  const from=state.tasks.findIndex(t=>t.id===id);
+  if(from<0||to<0||to>=state.tasks.length||to===from)return;
+  const [t]=state.tasks.splice(from,1);
+  state.tasks.splice(to,0,t);
+  save(); render();
+  if(restoreFocus){ const row=[...$('tasks').children].find(el=>el.dataset.id===id); row?.querySelector('.tasktext')?.focus(); }
+}
+function clearDrop(){ document.querySelectorAll('.drop-before,.drop-after').forEach(el=>el.classList.remove('drop-before','drop-after')); dropTarget=null; }
+function startEdit(task,el){
+  if(editing)return;
+  editing=task.id; el.classList.add('editing');
+  const old=el.querySelector('.tasktext'), input=document.createElement('input');
+  input.className='edit'; input.value=task.text; input.maxLength=500; input.setAttribute('aria-label','Editar tarea');
+  old.replaceWith(input);
+  let done=false;
+  function end(commit){
+    if(done)return; done=true; editing=null;
+    if(commit&&input.value.trim()){ task.text=input.value.trim(); save(); }
+    render();
+  }
+  input.addEventListener('keydown',e=>{ if(e.key==='Enter'){e.preventDefault(); end(true);} if(e.key==='Escape'){e.preventDefault(); end(false);} });
+  input.addEventListener('blur',()=>end(true));
+  input.focus(); input.select();
+}
+function applyMetrics(li,m){
+  li.style.setProperty('--scale',m.size/24);
+  li.style.setProperty('--o',m.opacity);
+  li.style.setProperty('--distance-softness',m.softness+'px');
+  li.style.setProperty('--ring-weight',m.ring);
+  li.classList.toggle('tiny',m.size<12);
+  li.setAttribute('aria-hidden',String(m.size===0));
+  for(const control of li.querySelectorAll('.check,.tasktext')) control.tabIndex=m.size<9?-1:0;
+}
+function updateToolbar(){
+  const focusBtn=$('focus'), undoBtn=$('undo');
+  focusBtn.setAttribute('aria-pressed',String(state.focus));
+  focusBtn.setAttribute('aria-label',state.focus?'Desactivar reducción progresiva':'Activar reducción progresiva');
+  focusBtn.title=state.focus?'Desactivar modo de enfoque':'Activar modo de enfoque';
+  undoBtn.hidden=!last;
+}
+const rowObserver = new ResizeObserver(entries=>{
+  for(const entry of entries){
+    const row=entry.target.closest('.task');
+    if(row)row.style.setProperty('--base-height',entry.contentRect.height+'px');
+  }
+});
+function render(){
+  const list=$('tasks');
+  rowObserver.disconnect();
+  list.replaceChildren();
+  state.tasks.forEach((task,i)=>{
+    const li=document.createElement('li');
+    li.className='task';
+    li.dataset.id=task.id;
+    applyMetrics(li,metrics(i));
+
+    const check=button('check','','Completar: '+task.text,()=>complete(task.id));
+    check.innerHTML=svgCheck();
+
+    const text=button('tasktext','','Editar: '+task.text,()=>startEdit(task,li));
+    writeText(text,task.text);
+    if(metrics(i).size<9){ text.tabIndex=-1; check.tabIndex=-1; }
+
+    const controls=document.createElement('div');
+    controls.className='controls';
+    const up=button('move','↑','Subir tarea',()=>reorder(task.id,i-1,true));
+    const down=button('move','↓','Bajar tarea',()=>reorder(task.id,i+1,true));
+    const handle=button('move handle','⠿','Arrastrar para reordenar');
+    up.disabled=i===0; down.disabled=i===state.tasks.length-1;
+    handle.draggable=true; handle.tabIndex=-1;
+    handle.addEventListener('dragstart',e=>{ dragging=task.id; e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain',task.id); requestAnimationFrame(()=>li.classList.add('dragging')); });
+    handle.addEventListener('dragend',()=>{ dragging=null; clearDrop(); li.classList.remove('dragging'); });
+    controls.append(up,down,handle);
+
+    const visual=document.createElement('div');
+    visual.className='task-visual';
+    visual.append(check,text);
+    const optics=document.createElement('div');
+    optics.className='task-optics';
+    optics.append(visual);
+    li.append(optics,controls);
+    rowObserver.observe(visual);
+    li.addEventListener('keydown',e=>{ if(e.altKey&&(e.key==='ArrowUp'||e.key==='ArrowDown')){ e.preventDefault(); reorder(task.id,i+(e.key==='ArrowUp'?-1:1),true); } });
+    li.addEventListener('dragover',e=>{
+      if(!dragging||dragging===task.id)return;
+      e.preventDefault(); e.dataTransfer.dropEffect='move'; clearDrop();
+      const r=li.getBoundingClientRect(); const after=e.clientY>r.top+r.height/2;
+      li.classList.add(after?'drop-after':'drop-before'); dropTarget={id:task.id,after};
+    });
+    li.addEventListener('drop',e=>{
+      e.preventDefault(); if(!dragging||!dropTarget)return;
+      const from=state.tasks.findIndex(t=>t.id===dragging);
+      let to=state.tasks.findIndex(t=>t.id===dropTarget.id)+(dropTarget.after?1:0);
+      if(from<to)to--;
+      const id=dragging; dragging=null; clearDrop(); reorder(id,to);
+    });
+
+    list.append(li);
+  });
+  $('empty').hidden=state.tasks.length!==0;
+  $('count').textContent=`${state.tasks.length} ${state.tasks.length===1?'tarea pendiente':'tareas pendientes'}`;
+  $('newTask').disabled=state.tasks.length>=LIMIT;
+  $('add').querySelector('button').disabled=state.tasks.length>=LIMIT;
+  $('newTask').placeholder=state.tasks.length>=LIMIT?`Límite de ${LIMIT} tareas`:'Nueva tarea…';
+  updateToolbar();
+}
+function updateMetrics(){ Array.from($('tasks').children).forEach((li,i)=>applyMetrics(li,metrics(i))); }
+function animateZoom(){
+  $('tasks').classList.add('zooming');
+  zoomFrame=0;
+  const diff=zoomTarget-state.zoom;
+  if(Math.abs(diff)<0.001){ state.zoom=zoomTarget; updateMetrics(); $('tasks').classList.remove('zooming'); save(); return; }
+  state.zoom += diff*.18;
+  updateMetrics();
+  zoomFrame=requestAnimationFrame(animateZoom);
+}
+function setZoomTarget(next){
+  const clamped=Math.max(0,Math.min(MAX_ZOOM,next));
+  if(clamped===zoomTarget)return;
+  zoomTarget=clamped;
+  if(!zoomFrame) zoomFrame=requestAnimationFrame(animateZoom);
+}
+
+$('add').addEventListener('submit',e=>{
+  e.preventDefault();
+  const input=$('newTask'), text=input.value.trim();
+  if(!text||state.tasks.length>=LIMIT)return;
+  state.tasks.push({id:globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random(),text});
+  input.value=''; save(); render(); note(); input.focus();
+});
+$('focus').addEventListener('click',()=>{ if(zoomFrame){cancelAnimationFrame(zoomFrame);zoomFrame=0;zoomTarget=state.zoom;$('tasks').classList.remove('zooming');} state.focus=!state.focus; save(); updateToolbar(); updateMetrics(); });
+$('undo').addEventListener('click',()=>{
+  if(!last||state.tasks.length>=LIMIT){ note('Completa una tarea antes de recuperar otra.'); return; }
+  state.tasks.splice(Math.min(last.index,state.tasks.length),0,last.task);
+  last=null; save(); render(); note();
+});
+$('app').addEventListener('wheel',e=>{
+  if(!state.focus||e.ctrlKey||e.target.closest('input')||!e.deltaY)return;
+  e.preventDefault();
+  const delta=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?innerHeight:1);
+  const normalized=Math.max(-90,Math.min(90,delta));
+  setZoomTarget(zoomTarget + (-normalized*.00145));
+},{passive:false});
+
+// Swipe upward to reveal lower-priority tasks, downward to recede.
+// Pinch uses the same bounded focus zoom. Normal mode keeps native scrolling.
+let touchGesture=null, suppressTapUntil=0;
+const distance=ts=>Math.hypot(ts[0].clientX-ts[1].clientX,ts[0].clientY-ts[1].clientY);
+$('app').addEventListener('touchstart',e=>{
+  if(!state.focus||e.target.closest('input,.toolbar,.controls,.add')){touchGesture=null;return;}
+  const ts=e.touches;
+  if(ts.length===2) touchGesture={mode:'pinch',distance:Math.max(1,distance(ts)),zoom:zoomTarget,moved:false};
+  else if(ts.length===1) touchGesture={mode:'swipe',x:ts[0].clientX,y:ts[0].clientY,zoom:zoomTarget,moved:false};
+},{passive:true});
+$('app').addEventListener('touchmove',e=>{
+  if(!state.focus||!touchGesture)return;
+  const ts=e.touches,g=touchGesture;
+  if(ts.length===2){
+    if(g.mode!=='pinch'){touchGesture={mode:'pinch',distance:Math.max(1,distance(ts)),zoom:zoomTarget,moved:true};return;}
+    if(e.cancelable)e.preventDefault();g.moved=true;
+    setZoomTarget(g.zoom+Math.log2(Math.max(1,distance(ts))/g.distance)*1.25);
+  }else if(ts.length===1&&g.mode==='swipe'){
+    const dy=g.y-ts[0].clientY,dx=g.x-ts[0].clientX;
+    if(!g.moved&&(Math.abs(dy)<8||Math.abs(dx)>Math.abs(dy)))return;
+    if(e.cancelable)e.preventDefault();g.moved=true;
+    setZoomTarget(g.zoom+dy*.008);
+  }
+},{passive:false});
+function finishTouch(e){if(touchGesture?.moved)suppressTapUntil=performance.now()+350;touchGesture=null;}
+$('app').addEventListener('touchend',finishTouch,{passive:true});
+$('app').addEventListener('touchcancel',finishTouch,{passive:true});
+$('app').addEventListener('click',e=>{if(performance.now()<suppressTapUntil&&e.target.closest('.task')){e.preventDefault();e.stopImmediatePropagation();}},{capture:true});
+if('serviceWorker' in navigator && ['https:','http:'].includes(location.protocol)){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(console.warn));
+}
+$('date').textContent=new Intl.DateTimeFormat('es-MX',{weekday:'long',day:'numeric',month:'long'}).format(new Date());
+render(); note();
+</script>
+</body>
+</html>
