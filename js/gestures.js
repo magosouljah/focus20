@@ -1,7 +1,8 @@
 // Gestos táctiles. Un solo árbitro decide qué es cada contacto:
 //
 //   toque           → no interviene: el navegador entrega su click normal
-//   deslizar        → recorrido de zoom/scroll (solo en modo enfoque)
+//   deslizar        → zoom en modo enfoque; con el zoom al máximo, o fuera del
+//                     modo enfoque, es el scroll nativo y aquí no se toca
 //   dos dedos       → pellizco de zoom
 //   pulsación larga → levantar una tarea para reordenarla
 //
@@ -9,8 +10,7 @@
 
 import { TOUCH } from './config.js';
 import { state } from './store.js';
-import { listEl } from './list.js';
-import { holdTravel, travelBy, releaseTravel, startPinch, pinchTo } from './zoom.js';
+import { holdTravel, travelBy, releaseTravel, startPinch, pinchTo, pageScrollsNatively } from './zoom.js';
 import { isReordering, beginReorder, moveReorder, endReorder } from './reorder.js';
 
 const VELOCITY_WINDOW_MS = 100; // tramo final del gesto con el que se mide la velocidad
@@ -32,9 +32,11 @@ export function initGestures() {
       event.stopPropagation();
     }
   }, { capture: true });
-  // Mientras se arrastra una tarea la página no debe desplazarse por su cuenta.
-  listEl.addEventListener('touchmove', event => {
-    if (isReordering() && event.cancelable) event.preventDefault();
+  // El scroll nativo se frena solo en dos casos: mientras se arrastra una
+  // tarea, y cuando con el zoom al máximo y la página arriba el dedo baja,
+  // porque ese gesto es para alejar el zoom.
+  addEventListener('touchmove', event => {
+    if (event.cancelable && (isReordering() || zoomsOut(event))) event.preventDefault();
   }, { passive: false });
   // Android abre un menú contextual con la pulsación larga.
   addEventListener('contextmenu', event => {
@@ -113,13 +115,20 @@ function decide(event) {
   if (Math.hypot(dx, dy) < TOUCH.slop) return;
   clearTimeout(gesture.longPress);
 
-  // Fuera del modo enfoque el scroll es el nativo del navegador.
-  if (!state.focus || Math.abs(dx) > Math.abs(dy)) {
+  // Horizontal, o le toca al scroll nativo: la app no interviene.
+  if (Math.abs(dx) > Math.abs(dy) || pageScrollsNatively(dy < 0)) {
     if (state.focus) releaseTravel();
     gesture = { kind: 'ignored' };
     return;
   }
-  gesture = { kind: 'travel', lastY: event.clientY, samples: [] };
+  gesture = { kind: 'travel', startY: gesture.startY, lastY: event.clientY, samples: [] };
+}
+
+/** El dedo va hacia abajo en un gesto que la app usa para alejar el zoom. */
+function zoomsOut(event) {
+  if (event.touches.length !== 1 || !gesture || gesture.kind === 'ignored') return false;
+  const goingUp = event.touches[0].clientY < gesture.startY;
+  return !goingUp && !pageScrollsNatively(false);
 }
 
 function liftableRow(target) {

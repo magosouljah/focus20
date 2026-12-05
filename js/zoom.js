@@ -5,9 +5,10 @@
 //  · Recorrido directo: el dedo lo mueve sin retraso y, al soltar, sigue por
 //    inercia. Lo que sobra al chocar con un límite se muestra como efecto liga.
 //
-// Zoom y scroll van en dos tiempos: cada gesto se dedica a una sola cosa.
-// Por fuerte que sea, un gesto de zoom termina en el zoom máximo; hace falta
-// otro gesto para desplazar la página (y al revés de regreso).
+// Zoom y scroll van en dos tiempos. Este módulo solo hace zoom: un gesto, por
+// fuerte que sea, termina en el zoom máximo. A partir de ahí la página se
+// desplaza con el scroll nativo del sistema (ver `updateTouchMode`), que corre
+// fuera de este código y por eso es fluido.
 
 import { MAX_ZOOM, ZOOM, RUBBER } from './config.js';
 import { state, save } from './store.js';
@@ -18,7 +19,6 @@ const page = document.scrollingElement;
 const SETTLE_MS = 140;
 
 const clampZoom = zoom => Math.max(0, Math.min(MAX_ZOOM, zoom));
-const scrollRoomBelow = () => Math.max(0, page.scrollHeight - page.clientHeight - page.scrollTop);
 
 let frame = 0;
 let lastTime = 0;
@@ -27,7 +27,6 @@ let settleTimer = 0;
 let easeTarget = null;     // zoom objetivo del suavizado, o null
 let velocity = 0;          // px/ms de inercia; positivo = hacia abajo en la lista
 let held = false;          // hay un dedo sosteniendo el recorrido
-let lane = null;           // a qué se dedica el gesto en curso: 'zoom' | 'scroll'
 let overshoot = 0;         // px que el recorrido se pasó de un límite
 let overshootVelocity = 0; // px/ms del resorte que lo devuelve
 let pinchBase = 0;
@@ -40,6 +39,7 @@ function setZoom(zoom) {
   refreshMetrics();
   clearTimeout(settleTimer);
   settleTimer = setTimeout(() => { setZooming(false); save(); }, SETTLE_MS);
+  updateTouchMode();
 }
 
 /** Zoom al que se dirige la lista (el actual si está quieta). */
@@ -58,6 +58,27 @@ export function stopMotion() {
   velocity = 0;
 }
 
+// --- Zoom o scroll nativo -----------------------------------------------------
+
+/**
+ * ¿Le toca al scroll nativo un gesto en esa dirección? Sí cuando ya no queda
+ * zoom que recorrer hacia abajo, o cuando la página está desplazada (primero
+ * vuelve arriba; otro gesto aleja el zoom). Fuera del modo enfoque, siempre.
+ */
+export function pageScrollsNatively(goingDown) {
+  if (!state.focus || page.scrollTop > 0) return true;
+  return goingDown && state.zoom >= MAX_ZOOM;
+}
+
+/**
+ * Con el zoom al máximo el navegador recibe el gesto vertical (scroll nativo);
+ * antes de eso lo recibe la app (zoom). El navegador lo decide al empezar cada
+ * toque, así que el cambio vale a partir del siguiente gesto.
+ */
+export function updateTouchMode() {
+  document.body.classList.toggle('zoom-gesture', state.focus && state.zoom < MAX_ZOOM);
+}
+
 // --- Recorrido con el dedo ---------------------------------------------------
 
 /** El dedo toca: atrapa el movimiento. Devuelve si la lista se estaba moviendo. */
@@ -65,7 +86,6 @@ export function holdTravel() {
   const wasMoving = velocity !== 0 || easeTarget !== null;
   stopMotion();
   held = true;
-  lane = null;
   return wasMoving;
 }
 
@@ -92,35 +112,13 @@ export function pinchTo(ratio) {
   setZoom(pinchBase + Math.log2(ratio) * ZOOM.pinchGain);
 }
 
-/**
- * Avanza `px` de recorrido en el carril del gesto. Devuelve los px que no
- * cupieron porque el carril llegó a su límite.
- */
+/** Avanza `px` de recorrido de zoom. Devuelve los px que no cupieron. */
 function advance(px) {
   px = recoverOvershoot(px);
-  if (!px) return 0;
-  lane ??= pickLane(px);
-  const room = lane === 'zoom'
-    ? (px > 0 ? (MAX_ZOOM - state.zoom) / ZOOM.perPixel : -state.zoom / ZOOM.perPixel)
-    : (px > 0 ? scrollRoomBelow() : -page.scrollTop);
+  const room = px > 0 ? (MAX_ZOOM - state.zoom) / ZOOM.perPixel : -state.zoom / ZOOM.perPixel;
   const used = px > 0 ? Math.min(px, room) : Math.max(px, room);
-  if (lane === 'zoom') zoomBy(used); else scrollBy(used);
+  if (used) setZoom(state.zoom + used * ZOOM.perPixel);
   return px - used;
-}
-
-/** El gesto desplaza la página solo si ya no queda zoom que recorrer. */
-function pickLane(px) {
-  if (page.scrollTop > 0) return 'scroll';
-  const zoomedIn = state.zoom >= MAX_ZOOM;
-  return px > 0 && zoomedIn && scrollRoomBelow() > 0 ? 'scroll' : 'zoom';
-}
-
-function zoomBy(px) {
-  if (px) setZoom(state.zoom + px * ZOOM.perPixel);
-}
-
-function scrollBy(px) {
-  if (px) page.scrollTop += px;
 }
 
 /** Regresar de un límite primero deshace lo que se había pasado. */

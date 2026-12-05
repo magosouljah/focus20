@@ -5,7 +5,7 @@ import { state, load, save, persistent, newId, indexOfTask, moveTask } from './s
 import { zoomToReveal } from './metrics.js';
 import { listEl, rowOf, sync, refreshMetrics, renderText, flip, setZooming } from './list.js';
 import { startEdit, isEditing } from './edit.js';
-import { easeZoomTo, zoomTarget, stopMotion, initWheelZoom } from './zoom.js';
+import { easeZoomTo, zoomTarget, stopMotion, initWheelZoom, updateTouchMode } from './zoom.js';
 import { initHandleDrag } from './reorder.js';
 import { initGestures } from './gestures.js';
 import { initKeyboard } from './keyboard.js';
@@ -125,7 +125,7 @@ function renderChrome() {
   focusButton.setAttribute('aria-pressed', String(state.focus));
   focusButton.setAttribute('aria-label', label);
   focusButton.title = label;
-  document.body.classList.toggle('focus-mode', state.focus);
+  updateTouchMode();
 }
 
 // --- Eventos -----------------------------------------------------------------

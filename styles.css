@@ -42,8 +42,8 @@ body{
   -webkit-touch-callout:none;
   -webkit-tap-highlight-color:transparent;
 }
-/* En modo enfoque el gesto vertical es de la app: zoom (js/gestures.js). */
-body.focus-mode{touch-action:none}
+/* Mientras queda zoom por recorrer, el gesto vertical es de la app (js/zoom.js). */
+body.zoom-gesture{touch-action:none}
 body.reordering{cursor:grabbing}
 
 button,input{font:inherit;color:inherit}
